@@ -6,16 +6,18 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { completionLogPayloadSchema, formatZodError } from '@/lib/schemas';
 
-// GET: Fetch all of the user's completion logs, newest first
-export async function GET() {
+// GET: Fetch all of the user's completion logs, newest first, or with
+// ?goalId= only those that counted towards that goal
+export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const goalId = new URL(req.url).searchParams.get('goalId');
     const logs = await prisma.completionLog.findMany({
-      where: { userId: session.user.id },
+      where: { userId: session.user.id, ...(goalId ? { goalId } : {}) },
       orderBy: { completedAt: 'desc' },
     });
 

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Goal, getTaskColorHex } from '@/lib/types';
-import { Pencil, Copy, Trash2, CalendarDays, CheckCircle2, AlertTriangle, RefreshCw, Check, X } from 'lucide-react';
+import { BarChart3, Pencil, Copy, Trash2, CalendarDays, CheckCircle2, AlertTriangle, RefreshCw, Check, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Input } from '@/components/ui/input';
 import { formatGoalValue, goalProgress, paceStatus, isGoalComplete, cursorTaskName, isOffGrid, goalTimeBehindSeconds, formatTimeBehind, PaceStatus } from '@/lib/goal-utils';
@@ -11,6 +11,7 @@ import { formatDueDate, isOverdue } from '@/lib/task-bank-utils';
 interface GoalCardProps {
   goal: Goal;
   today?: Date;
+  onShowStats: (goal: Goal) => void;
   onEdit: (goal: Goal) => void;
   onDuplicate: (goal: Goal) => void;
   onDelete: (id: string) => void;
@@ -36,7 +37,7 @@ export function PaceBadge({ pace, unit }: { pace: PaceStatus; unit: string }) {
   );
 }
 
-export function GoalCard({ goal, today, onEdit, onDuplicate, onDelete, onSetCurrentValue, onRegenerate }: GoalCardProps) {
+export function GoalCard({ goal, today, onShowStats, onEdit, onDuplicate, onDelete, onSetCurrentValue, onRegenerate }: GoalCardProps) {
   const [editingProgress, setEditingProgress] = useState(false);
   const [progressInput, setProgressInput] = useState('');
   const [regenerating, setRegenerating] = useState(false);
@@ -128,6 +129,14 @@ export function GoalCard({ goal, today, onEdit, onDuplicate, onDelete, onSetCurr
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => onShowStats(goal)}
+            title="Time, pace and predicted finish"
+            aria-label="Time, pace and predicted finish"
+            className="p-2 rounded-lg hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <BarChart3 className="w-4 h-4" />
+          </button>
           <button
             onClick={() => onDuplicate(goal)}
             title="Duplicate as a new goal"

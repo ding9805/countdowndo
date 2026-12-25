@@ -23,6 +23,7 @@ jest.mock('next-auth', () => ({ getServerSession: async () => ({ user: { id: 'us
 const post = (tasks: object[]) => POST(new Request('http://localhost/api/completion-log', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tasks }),
 }) as any);
+const get = (query = '') => GET(new Request(`http://localhost/api/completion-log${query}`) as any);
 const task = (extra: object = {}) => ({ name: 'Task', durationSeconds: 60, ...extra });
 
 beforeEach(() => jest.clearAllMocks());
@@ -50,6 +51,11 @@ test('without bank tasks, no goal lookup is made', async () => {
 test('logging never deletes older entries, and reading has no date limit', async () => {
   await post([task()]);
   expect(deleteMany).not.toHaveBeenCalled();
-  await GET();
+  await get();
   expect(findLogs.mock.calls[0][0].where).toEqual({ userId: 'user-1' });
+});
+
+test("a goal's entries are read within the user's own history", async () => {
+  await get('?goalId=goal-live');
+  expect(findLogs.mock.calls[0][0].where).toEqual({ userId: 'user-1', goalId: 'goal-live' });
 });

@@ -8,6 +8,7 @@ import { todayLocalDateString, goalTimeBehindSeconds, formatTimeBehind } from '@
 import { GoalCard } from './goal-card';
 import { DateFastForwarder } from './schedule-panels';
 import { GoalForm, GoalFormData } from './goal-form';
+import { GoalStatsDialog } from './goal-stats-dialog';
 import { Button } from '@/components/ui/button';
 import { Target, LogIn, Plus } from 'lucide-react';
 import { PageToggle } from '@/components/page-toggle';
@@ -23,6 +24,7 @@ export function GoalsPage() {
   const [existingTags, setExistingTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [today, setToday] = useState(() => new Date());
+  const [statsGoal, setStatsGoal] = useState<Goal | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit' | 'duplicate'>('create');
@@ -232,6 +234,7 @@ export function GoalsPage() {
                       key={goal.id}
                       goal={goal}
                       today={today}
+                      onShowStats={setStatsGoal}
                       onEdit={openEdit}
                       onDuplicate={openDuplicate}
                       onDelete={handleDelete}
@@ -245,6 +248,8 @@ export function GoalsPage() {
           </>
         )}
       </div>
+
+      <GoalStatsDialog goal={statsGoal} today={today} onClose={() => setStatsGoal(null)} />
 
       <GoalForm
         open={formOpen}
