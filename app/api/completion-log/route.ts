@@ -6,7 +6,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { completionLogPayloadSchema, formatZodError } from '@/lib/schemas';
 
-// GET: Fetch completion logs for the past 60 days
+// GET: Fetch all of the user's completion logs, newest first
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
@@ -14,15 +14,8 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 60);
-    cutoff.setHours(0, 0, 0, 0);
-
     const logs = await prisma.completionLog.findMany({
-      where: {
-        userId: session.user.id,
-        completedAt: { gte: cutoff },
-      },
+      where: { userId: session.user.id },
       orderBy: { completedAt: 'desc' },
     });
 
@@ -55,6 +48,24 @@ export async function POST(req: NextRequest) {
     }
     const { tasks } = parsed.data;
 
+    // Resolve each task's goal here rather than trusting an id from the client.
+    // lastBankTaskId too: the step that completes a goal deletes its cursor
+    // task, and runs alongside this request.
+    const bankTaskIds = Array.from(new Set(tasks.flatMap((t) => (t.bankTaskId ? [t.bankTaskId] : []))));
+    const goals = bankTaskIds.length > 0
+      ? await prisma.goal.findMany({
+          where: {
+            userId: session.user.id,
+            OR: [{ bankTaskId: { in: bankTaskIds } }, { lastBankTaskId: { in: bankTaskIds } }],
+          },
+          select: { id: true, bankTaskId: true, lastBankTaskId: true },
+        })
+      : [];
+    const goalIdFor = (bankTaskId?: string | null) =>
+      bankTaskId
+        ? goals.find((g) => g.bankTaskId === bankTaskId || g.lastBankTaskId === bankTaskId)?.id ?? null
+        : null;
+
     // Create logs individually (not createMany) so we can return each row's id —
     // the client tracks it on the task so un-marking "done" can retract it later.
     // Wrapped in a transaction so a mid-batch failure doesn't leave partial
@@ -68,22 +79,11 @@ export async function POST(req: NextRequest) {
             color: t.color ?? null,
             completedAt: t.completedAt ? new Date(t.completedAt) : new Date(),
             userId: session.user.id,
+            goalId: goalIdFor(t.bankTaskId),
           },
         })
       )
     );
-
-    // Cleanup: delete logs older than 60 days
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 60);
-    cutoff.setHours(0, 0, 0, 0);
-
-    await prisma.completionLog.deleteMany({
-      where: {
-        userId: session.user.id,
-        completedAt: { lt: cutoff },
-      },
-    });
 
     return NextResponse.json({ count: logs.length, logs });
   } catch (error) {

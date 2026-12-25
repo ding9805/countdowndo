@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { History, Clock, CheckCircle2, X, ChevronDown, ChevronUp, ChevronsUpDown, Minimize2 } from 'lucide-react';
+import { History, CheckCircle2, X, ChevronDown, ChevronUp, ChevronsUpDown, Minimize2 } from 'lucide-react';
 import { formatDuration } from '@/lib/timer-utils';
 import { TASK_COLORS, getTaskColorHex } from '@/lib/types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -31,6 +31,8 @@ interface DayGroup {
 }
 
 const STORAGE_KEY = 'countdowndo-completion-history';
+// History is kept forever, so older days are revealed a page at a time.
+const DAYS_PER_PAGE = 30;
 
 function computeColorBreakdowns(entries: CompletionEntry[]): ColorBreakdown[] {
   const map: Record<string, { totalSeconds: number; count: number }> = {};
@@ -79,7 +81,10 @@ function groupByDay(entries: CompletionEntry[]): DayGroup[] {
     } else {
       const [y, m, d] = dateKey.split('-').map(Number);
       const date = new Date(y, m - 1, d);
-      label = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      label = date.toLocaleDateString(undefined, {
+        weekday: 'short', month: 'short', day: 'numeric',
+        ...(y !== today.getFullYear() ? { year: 'numeric' as const } : {}),
+      });
     }
 
     const dayEntries = groups[dateKey].sort(
@@ -103,6 +108,7 @@ export function CompletionHistory({ isLoggedIn }: { isLoggedIn: boolean }) {
   const [loading, setLoading] = useState(true);
   // Keep every day collapsed by default; users can expand only the days they need.
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
+  const [visibleDays, setVisibleDays] = useState(DAYS_PER_PAGE);
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
 
   const fetchHistory = useCallback(async () => {
@@ -121,12 +127,7 @@ export function CompletionHistory({ isLoggedIn }: { isLoggedIn: boolean }) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const parsed: CompletionEntry[] = JSON.parse(raw);
-          // Filter to last 60 days
-          const cutoff = new Date();
-          cutoff.setDate(cutoff.getDate() - 60);
-          cutoff.setHours(0, 0, 0, 0);
-          setEntries(parsed.filter(e => new Date(e.completedAt) >= cutoff));
+          setEntries(JSON.parse(raw));
         }
       } catch {}
     }
@@ -187,6 +188,7 @@ export function CompletionHistory({ isLoggedIn }: { isLoggedIn: boolean }) {
   };
 
   const dayGroups = groupByDay(entries);
+  const visibleGroups = dayGroups.slice(0, visibleDays);
   const totalCompleted = entries.length;
   const totalTime = entries.reduce((sum, e) => sum + e.durationSeconds, 0);
 
@@ -205,18 +207,10 @@ export function CompletionHistory({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
       </div>
 
-      {/* 60-day note */}
-      <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-secondary/20 border border-border/30">
-        <Clock className="w-3.5 h-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          History is recorded for the past 60 days. Older entries are automatically removed.
-        </p>
-      </div>
-
       {!loading && dayGroups.length > 0 && (
         <div className="flex items-center justify-end gap-2">
           <button
-            onClick={() => setExpandedDays(new Set(dayGroups.map(g => g.dateKey)))}
+            onClick={() => setExpandedDays(new Set(visibleGroups.map(g => g.dateKey)))}
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
             title="Expand all days"
           >
@@ -244,7 +238,7 @@ export function CompletionHistory({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {dayGroups.map(group => {
+          {visibleGroups.map(group => {
             const isExpanded = expandedDays.has(group.dateKey);
             return (
               <div key={group.dateKey} className="glass-card rounded-xl overflow-hidden">
@@ -346,6 +340,14 @@ export function CompletionHistory({ isLoggedIn }: { isLoggedIn: boolean }) {
               </div>
             );
           })}
+          {dayGroups.length > visibleDays && (
+            <button
+              onClick={() => setVisibleDays(n => n + DAYS_PER_PAGE)}
+              className="w-full py-2 text-xs rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+            >
+              Show older days
+            </button>
+          )}
         </div>
       )}
     </div>

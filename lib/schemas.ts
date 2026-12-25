@@ -59,6 +59,8 @@ const completionLogEntrySchema = z.object({
   durationSeconds: durationSchema,
   completedAt: z.string().datetime({ offset: true }).optional(),
   color: taskColorSchema.optional(),
+  // Lets the server find the goal the work counted towards.
+  bankTaskId: z.string().nullable().optional(),
 });
 
 export const completionLogPayloadSchema = z.object({

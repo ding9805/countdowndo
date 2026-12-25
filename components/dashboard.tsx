@@ -60,11 +60,7 @@ export function Dashboard({ isLoggedIn }: { isLoggedIn: boolean }) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const parsed: LogEntry[] = JSON.parse(raw);
-          const cutoff = new Date();
-          cutoff.setDate(cutoff.getDate() - 60);
-          cutoff.setHours(0, 0, 0, 0);
-          setEntries(parsed.filter(e => new Date(e.completedAt) >= cutoff));
+          setEntries(JSON.parse(raw));
         }
       } catch {}
     }

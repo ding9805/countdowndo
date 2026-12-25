@@ -830,6 +830,7 @@ export function useSessionEngine(isLoggedIn: boolean, alarmEnabled: boolean, chi
       durationSeconds: t.durationSeconds,
       color: t.color ?? 'orange',
       completedAt: t.doneAt ? new Date(t.doneAt).toISOString() : new Date().toISOString(),
+      bankTaskId: t.bankTaskId ?? null,
     }));
 
     const idMap: Record<string, string> = {};
@@ -884,13 +885,7 @@ export function useSessionEngine(isLoggedIn: boolean, alarmEnabled: boolean, chi
             completedAt: t.completedAt,
           };
         });
-        const all = [...newEntries, ...existing];
-        // Keep only last 60 days
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - 60);
-        cutoff.setHours(0, 0, 0, 0);
-        const filtered = all.filter(e => new Date(e.completedAt) >= cutoff);
-        localStorage.setItem(key, JSON.stringify(filtered));
+        localStorage.setItem(key, JSON.stringify([...newEntries, ...existing]));
       } catch {}
     }
     // Notify the history component to refresh

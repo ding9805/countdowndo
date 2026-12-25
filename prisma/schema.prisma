@@ -79,6 +79,7 @@ model Goal {
   // an undo from a session still resolve this goal after the completing step
   // deleted the cursor and SetNull cleared bankTaskId.
   lastBankTaskId  String?
+  completionLogs  CompletionLog[]
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -127,8 +128,13 @@ model CompletionLog {
   completedAt     DateTime @default(now())
   userId          String?
   user            User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The goal this work counted towards, if any. Survives the goal being
+  // renamed; deleting the goal keeps the entry and clears the link.
+  goalId          String?
+  goal            Goal?    @relation(fields: [goalId], references: [id], onDelete: SetNull)
 
   @@index([userId, completedAt])
+  @@index([goalId, completedAt])
 }
 
 model ActiveSession {
