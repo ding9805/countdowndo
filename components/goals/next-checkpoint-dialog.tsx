@@ -17,6 +17,7 @@ interface NextCheckpointDialogProps {
 export function NextCheckpointDialog({ goal, onClose, onSubmit }: NextCheckpointDialogProps) {
   const [targetValue, setTargetValue] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [suggested, setSuggested] = useState<{ dueDate: string; days: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -24,6 +25,7 @@ export function NextCheckpointDialog({ goal, onClose, onSubmit }: NextCheckpoint
     const defaults = nextCheckpointDefaults(goal);
     setTargetValue(String(defaults.targetValue));
     setDueDate(defaults.dueDate);
+    setSuggested(defaults);
   }, [goal]);
 
   const today = todayLocalDateString();
@@ -83,7 +85,13 @@ export function NextCheckpointDialog({ goal, onClose, onSubmit }: NextCheckpoint
                   onChange={(e) => setDueDate(e.target.value)}
                   className="w-full min-w-0 bg-secondary/60 border border-border/50 rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary/50 [color-scheme:light] dark:[color-scheme:dark]"
                 />
-                {!validDate && <p className="text-[11px] text-destructive mt-1.5">Pick today or a later date.</p>}
+                {!validDate ? (
+                  <p className="text-[11px] text-destructive mt-1.5">Pick today or a later date.</p>
+                ) : suggested && dueDate === suggested.dueDate && (
+                  <p className="text-xs text-muted-foreground mt-1.5">
+                    Suggested: {suggested.days} day{suggested.days === 1 ? '' : 's'} from today, the same length as your last checkpoint.
+                  </p>
+                )}
               </div>
             </div>
             <DialogFooter>

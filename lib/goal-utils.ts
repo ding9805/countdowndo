@@ -90,13 +90,14 @@ export function clampGoalValue(
 export function nextCheckpointDefaults(
   goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue'> & { startDate: string; dueDate: string },
   today: Date = new Date()
-): { targetValue: number; dueDate: string } {
+): { targetValue: number; dueDate: string; days: number } {
   const amount = goal.targetValue - goal.startValue;
   const legs = Math.max(1, Math.floor((goal.currentValue - goal.targetValue) / amount + GOAL_EPSILON) + 1);
   const days = Math.max(1, daysBetween(parseLocalDate(goal.startDate), parseLocalDate(goal.dueDate)));
   return {
     targetValue: goal.targetValue + legs * amount,
     dueDate: todayLocalDateString(addDays(today, days)),
+    days,
   };
 }
 

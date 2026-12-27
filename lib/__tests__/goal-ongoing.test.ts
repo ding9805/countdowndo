@@ -122,7 +122,7 @@ test('pace runs to the checkpoint, and a reached one is never behind', () => {
 
 test('the next checkpoint defaults to the same amount over the same time', () => {
   const today = new Date(2027, 0, 2);
-  expect(nextCheckpointDefaults({ ...saved, currentValue: 110 }, today)).toEqual({ targetValue: 200, dueDate: '2027-02-01' });
+  expect(nextCheckpointDefaults({ ...saved, currentValue: 110 }, today)).toEqual({ targetValue: 200, dueDate: '2027-02-01', days: 30 });
   expect(nextCheckpointDefaults({ ...saved, currentValue: 200 }, today).targetValue).toBe(300);
   expect(checkpointIntervals(saved, 150)).toBe(5);
   expect(checkpointIntervals(saved, 101)).toBe(1);
