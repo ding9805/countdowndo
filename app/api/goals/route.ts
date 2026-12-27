@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
     }
-    const { name, unit, startValue, targetValue, intervals, intervalSeconds, color, dueDate, tags, startDate } = parsed.data;
+    const { name, unit, startValue, targetValue, intervals, intervalSeconds, color, dueDate, tags, startDate, isOngoing } = parsed.data;
 
     const effectiveStartDate = goalStartDate(startDate);
     if (effectiveStartDate > dueDate) {
@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
             tags: normalizedTags,
             startDate: effectiveStartDate,
             dueDate,
+            isOngoing,
           },
         });
         return createCursorTask(tx, created);

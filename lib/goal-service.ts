@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { cursorTaskName, nextIntervalBoundary, previousIntervalBoundary, isGoalComplete } from '@/lib/goal-utils';
+import { cursorTaskName, nextIntervalBoundary, previousIntervalBoundary, isGoalComplete, isTargetReached } from '@/lib/goal-utils';
 import type { Goal, Prisma } from '@prisma/client';
 
 // Server-side goal stepping and cursor-task sync. All mutations run inside a
@@ -29,6 +29,12 @@ export async function withSerializableRetry<T>(run: () => Promise<T>): Promise<T
   }
 }
 
+// Past its checkpoint an ongoing goal has no deadline until the next one is
+// set, so its task shouldn't turn overdue in the bank.
+function cursorDueDate(goal: Goal): string | null {
+  return isTargetReached(goal) ? null : goal.dueDate;
+}
+
 // Creates the cursor BankTask for a goal and links it. Caller must ensure the
 // goal is incomplete and currently has no cursor.
 async function createCursorTask(tx: Tx, goal: Goal): Promise<Goal> {
@@ -51,7 +57,7 @@ async function createCursorTask(tx: Tx, goal: Goal): Promise<Goal> {
       color: goal.color,
       tags: goal.tags,
       isOneOff: false,
-      dueDate: goal.dueDate,
+      dueDate: cursorDueDate(goal),
     },
   });
   return tx.goal.update({
@@ -72,7 +78,7 @@ export async function stepGoal(tx: Tx, goal: Goal, direction: 1 | -1): Promise<G
     direction === 1
       ? nextIntervalBoundary(goal, goal.currentValue)
       : previousIntervalBoundary(goal, goal.currentValue);
-  const nowComplete = isGoalComplete({ currentValue, targetValue: goal.targetValue });
+  const nowComplete = isGoalComplete({ ...goal, currentValue });
 
   let updated = await tx.goal.update({
     where: { id: goal.id },
@@ -107,7 +113,7 @@ export async function syncCursorTask(tx: Tx, goal: Goal, opts?: { forceCreate?: 
         durationSeconds: goal.intervalSeconds,
         color: goal.color,
         tags: goal.tags,
-        dueDate: goal.dueDate,
+        dueDate: cursorDueDate(goal),
       },
     });
     return goal;

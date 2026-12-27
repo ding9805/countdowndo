@@ -120,6 +120,7 @@ export const goalCreateSchema = z
     dueDate: dueDateSchema,
     // Optional for older clients; new clients allow an explicit start date.
     startDate: z.string().date().optional(),
+    isOngoing: z.boolean().optional().default(false),
   })
   .refine((g) => g.targetValue > g.startValue, {
     message: 'Target must be greater than the starting value',
@@ -138,7 +139,21 @@ export const goalUpdateSchema = z.object({
   tags: tagsSchema.optional(),
   startDate: z.string().date().optional(),
   dueDate: dueDateSchema.optional(),
+  isOngoing: z.boolean().optional(),
 });
+
+// The next checkpoint of an ongoing goal. startDate is the client's local
+// today; the starting value and interval count follow from the last checkpoint.
+export const goalCheckpointSchema = z
+  .object({
+    targetValue: goalValueSchema,
+    startDate: z.string().date(),
+    dueDate: dueDateSchema,
+  })
+  .refine((c) => c.startDate <= c.dueDate, {
+    message: 'Checkpoint date must be on or after the start date',
+    path: ['dueDate'],
+  });
 
 // Session-engine step for a goal-linked bank task. Resolved server-side by the
 // unique bankTaskId, so it's safe to call for any bank-linked task — non-goal

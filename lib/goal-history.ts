@@ -1,7 +1,7 @@
 // Pure helpers that turn a goal's completion-log entries into time spent,
 // actual pace and a predicted finish date. No Prisma or browser APIs, so the
 // goal view, the link-history script and the tests can all use them.
-import { addDays, daysBetween, intervalSize, isGoalComplete } from '@/lib/goal-utils';
+import { addDays, daysBetween, intervalSize, isTargetReached } from '@/lib/goal-utils';
 import type { GoalLike } from '@/lib/goal-utils';
 
 export interface GoalHistoryEntry {
@@ -47,12 +47,12 @@ export interface GoalHistoryStats {
   firstEntry: Date | null;
   // Average over the pace window, idle days included. 0 with no recent work.
   perDay: number;
-  // Null when complete, or when the pace gives no usable date.
+  // Null when the target is reached, or when the pace gives no usable date.
   finishDate: Date | null;
   // Finish date minus due date: positive is late, negative early.
   daysLate: number | null;
   // What finishing on the due date takes from today on, today included. Null
-  // once complete or overdue.
+  // once reached or overdue.
   neededPerDay: number | null;
 }
 
@@ -79,13 +79,13 @@ export function goalHistoryStats(
   const sinceFirst = firstEntry ? daysBetween(firstEntry, today) + 1 : 0;
   const perDay = recentAmount / Math.min(PACE_WINDOW_DAYS, Math.max(MIN_PACE_DAYS, sinceFirst));
 
-  const complete = isGoalComplete(goal);
+  const reached = isTargetReached(goal);
   const remaining = goal.targetValue - goal.currentValue;
   const [y, m, d] = goal.dueDate.split('-').map(Number);
   const due = new Date(y, m - 1, d);
 
   let finishDate: Date | null = null;
-  if (!complete && perDay > 0) {
+  if (!reached && perDay > 0) {
     // The epsilon keeps 70 / 10 from becoming 8 days through rounding dust.
     const daysToGo = Math.ceil(remaining / perDay - 1e-9);
     if (daysToGo <= MAX_FORECAST_DAYS) finishDate = addDays(today, daysToGo);
@@ -101,7 +101,7 @@ export function goalHistoryStats(
     perDay,
     finishDate,
     daysLate: finishDate ? daysBetween(due, finishDate) : null,
-    neededPerDay: !complete && daysLeft > 0 ? remaining / daysLeft : null,
+    neededPerDay: !reached && daysLeft > 0 ? remaining / daysLeft : null,
   };
 }
 

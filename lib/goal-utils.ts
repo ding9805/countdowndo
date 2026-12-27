@@ -14,7 +14,12 @@ export interface GoalLike {
   targetValue: number;
   currentValue: number;
   intervals: number;
+  // Never completes: targetValue is only the current checkpoint.
+  isOngoing?: boolean;
+  firstStartValue?: number | null;
 }
+
+type OngoingFields = Pick<GoalLike, 'isOngoing' | 'firstStartValue'>;
 
 export function intervalSize(goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'intervals'>): number {
   return (goal.targetValue - goal.startValue) / goal.intervals;
@@ -45,20 +50,64 @@ export function cursorTaskName(goal: GoalLike): string {
 }
 
 // How many more interval tasks (including a partial final chunk) a goal can
-// produce from its current cursor before reaching the target.
+// produce from its current cursor before reaching the target. An ongoing goal
+// never runs out.
 export function remainingIntervals(
-  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals'>
+  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals' | 'isOngoing'>
 ): number {
+  if (goal.isOngoing) return Infinity;
   if (isGoalComplete(goal)) return 0;
   return Math.max(0, Math.ceil((goal.targetValue - goal.currentValue) / intervalSize(goal) - GOAL_EPSILON));
 }
 
-export function isGoalComplete(goal: Pick<GoalLike, 'currentValue' | 'targetValue'>): boolean {
+// Whether progress has got to the target, or an ongoing goal's checkpoint.
+export function isTargetReached(goal: Pick<GoalLike, 'currentValue' | 'targetValue'>): boolean {
   return goal.currentValue >= goal.targetValue - GOAL_EPSILON;
 }
 
-export function clampGoalValue(value: number, goal: Pick<GoalLike, 'startValue' | 'targetValue'>): number {
-  return Math.min(Math.max(value, goal.startValue), goal.targetValue);
+export function isGoalComplete(goal: Pick<GoalLike, 'currentValue' | 'targetValue' | 'isOngoing'>): boolean {
+  return !goal.isOngoing && isTargetReached(goal);
+}
+
+// The lowest value progress can have: where the goal began, which for an
+// ongoing goal can be below its current checkpoint's starting value.
+export function goalFloor(goal: Pick<GoalLike, 'startValue'> & OngoingFields): number {
+  return Math.min(goal.startValue, goal.firstStartValue ?? goal.startValue);
+}
+
+// Progress can run past an ongoing goal's checkpoint, so only a goal with an
+// end has a ceiling.
+export function clampGoalValue(
+  value: number,
+  goal: Pick<GoalLike, 'startValue' | 'targetValue'> & OngoingFields
+): number {
+  const floored = Math.max(value, goalFloor(goal));
+  return goal.isOngoing ? floored : Math.min(floored, goal.targetValue);
+}
+
+// What the form for the next checkpoint starts out with: the same amount again
+// (as many times over as it takes to be ahead of progress), over as many days.
+export function nextCheckpointDefaults(
+  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue'> & { startDate: string; dueDate: string },
+  today: Date = new Date()
+): { targetValue: number; dueDate: string } {
+  const amount = goal.targetValue - goal.startValue;
+  const legs = Math.max(1, Math.floor((goal.currentValue - goal.targetValue) / amount + GOAL_EPSILON) + 1);
+  const days = Math.max(1, daysBetween(parseLocalDate(goal.startDate), parseLocalDate(goal.dueDate)));
+  return {
+    targetValue: goal.targetValue + legs * amount,
+    dueDate: todayLocalDateString(addDays(today, days)),
+  };
+}
+
+// Interval count that keeps a session the size it is now, as closely as whole
+// sessions allow, for a checkpoint starting where the current one is set.
+export function checkpointIntervals(
+  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'intervals'>,
+  nextTarget: number
+): number {
+  const count = Math.round((nextTarget - goal.targetValue) / intervalSize(goal));
+  return Math.min(Math.max(count, 1), MAX_GOAL_INTERVALS);
 }
 
 // The interval grid: the checkpoints a goal is meant to land on, at
@@ -70,11 +119,11 @@ export function clampGoalValue(value: number, goal: Pick<GoalLike, 'startValue' 
 // every chunk after it is back on whole numbers: a 70→210 goal in 20 chunks of
 // 7 sitting at 105.1 gets one 105.1→112 task, then 112→119, 119→126, …
 
-// First boundary strictly above `value` (clamped to the target). The epsilon
+// First boundary strictly above `value` (clamped to the target, if it's final). The epsilon
 // keeps a value already sitting on a boundary from returning itself through
 // floating-point dust.
 export function nextIntervalBoundary(
-  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'intervals'>,
+  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'intervals'> & OngoingFields,
   value: number
 ): number {
   const size = intervalSize(goal);
@@ -83,11 +132,11 @@ export function nextIntervalBoundary(
   return clampGoalValue(goal.startValue + steps * size, goal);
 }
 
-// First boundary strictly below `value` (clamped to the start). Used by undo:
+// First boundary strictly below `value` (clamped to where the goal began). Used by undo:
 // retreating from a corrective chunk lands back on the grid rather than
 // restoring the old off-grid value, which is the point of the correction.
 export function previousIntervalBoundary(
-  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'intervals'>,
+  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'intervals'> & OngoingFields,
   value: number
 ): number {
   const size = intervalSize(goal);
@@ -99,7 +148,7 @@ export function previousIntervalBoundary(
 // True when progress is off the interval grid, so the next chunk is a
 // corrective (short or long) one rather than a full interval.
 export function isOffGrid(
-  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals'>
+  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals' | 'isOngoing'>
 ): boolean {
   if (isGoalComplete(goal)) return false;
   const size = intervalSize(goal);
@@ -171,7 +220,7 @@ export function paceStatus(
   return { status: 'on-pace', delta };
 }
 
-type ScheduledGoal = Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals'> & {
+type ScheduledGoal = Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals' | 'isOngoing'> & {
   startDate: string;
   dueDate: string;
 };
@@ -232,7 +281,7 @@ export function overallLeadDays<G extends ScheduledGoal>(
 // Estimated work needed to catch up to today's pace, not calendar time overdue.
 // Partial intervals count proportionally. Use the same tolerance as the badge.
 export function goalTimeBehindSeconds(
-  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals'> & {
+  goal: Pick<GoalLike, 'startValue' | 'targetValue' | 'currentValue' | 'intervals' | 'isOngoing'> & {
     startDate: string; dueDate: string; intervalSeconds: number;
   },
   today: Date = new Date()

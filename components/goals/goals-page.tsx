@@ -9,6 +9,7 @@ import { GoalCard } from './goal-card';
 import { DateFastForwarder } from './schedule-panels';
 import { GoalForm, GoalFormData } from './goal-form';
 import { GoalStatsDialog } from './goal-stats-dialog';
+import { NextCheckpointDialog } from './next-checkpoint-dialog';
 import { Button } from '@/components/ui/button';
 import { Target, LogIn, Plus } from 'lucide-react';
 import { PageToggle } from '@/components/page-toggle';
@@ -25,6 +26,7 @@ export function GoalsPage() {
   const [loading, setLoading] = useState(true);
   const [today, setToday] = useState(() => new Date());
   const [statsGoal, setStatsGoal] = useState<Goal | null>(null);
+  const [checkpointGoal, setCheckpointGoal] = useState<Goal | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit' | 'duplicate'>('create');
@@ -149,6 +151,28 @@ export function GoalsPage() {
     }
   };
 
+  const handleNextCheckpoint = async (
+    goal: Goal,
+    checkpoint: { targetValue: number; startDate: string; dueDate: string }
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/goals/${goal.id}/checkpoint`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(checkpoint),
+      });
+      if (!res.ok) throw new Error((await res.json())?.error ?? 'Failed to set the next checkpoint');
+      const saved = await res.json();
+      setGoals((p) => p.map((g) => (g.id === saved.id ? saved : g)));
+      toast.success('Next checkpoint set');
+      window.dispatchEvent(new Event('bank-tasks-updated'));
+      return true;
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Something went wrong');
+      return false;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50">
@@ -240,6 +264,7 @@ export function GoalsPage() {
                       onDelete={handleDelete}
                       onSetCurrentValue={handleSetCurrentValue}
                       onRegenerate={handleRegenerate}
+                      onNextCheckpoint={setCheckpointGoal}
                     />
                   ))}
                 </AnimatePresence>
@@ -250,6 +275,12 @@ export function GoalsPage() {
       </div>
 
       <GoalStatsDialog goal={statsGoal} today={today} onClose={() => setStatsGoal(null)} />
+
+      <NextCheckpointDialog
+        goal={checkpointGoal}
+        onClose={() => setCheckpointGoal(null)}
+        onSubmit={handleNextCheckpoint}
+      />
 
       <GoalForm
         open={formOpen}

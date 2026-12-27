@@ -73,6 +73,13 @@ model Goal {
   startDate       String   // "YYYY-MM-DD" at creation; anchors the pace calc
   dueDate         String   // "YYYY-MM-DD" local calendar date
   completedAt     DateTime?
+  // An ongoing goal never completes. Its start/target values and dates describe
+  // the current checkpoint; reaching one leaves the cursor task running until
+  // the user sets the next, which starts where the last one was set.
+  isOngoing       Boolean  @default(false)
+  // Where an ongoing goal began before its first checkpoint. Null until a
+  // second checkpoint moves startValue.
+  firstStartValue Float?
   bankTaskId      String?  @unique
   bankTask        BankTask? @relation(fields: [bankTaskId], references: [id], onDelete: SetNull)
   // Most recent cursor task id, kept after the task is deleted (no FK). Lets

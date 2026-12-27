@@ -22,6 +22,7 @@ export interface GoalFormData {
   tags: string[];
   startDate: string;
   dueDate: string;
+  isOngoing: boolean;
 }
 
 interface GoalFormProps {
@@ -51,6 +52,7 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
   const [tagInput, setTagInput] = useState('');
   const [startDate, setStartDate] = useState(() => todayLocalDateString());
   const [dueDate, setDueDate] = useState(DEFAULTS.dueDate);
+  const [isOngoing, setIsOngoing] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -68,6 +70,7 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
       setTags(initialGoal.tags);
       setStartDate(mode === 'edit' ? initialGoal.startDate : todayLocalDateString());
       setDueDate(initialGoal.dueDate);
+      setIsOngoing(initialGoal.isOngoing);
     } else {
       setName(DEFAULTS.name);
       setUnit(DEFAULTS.unit);
@@ -79,6 +82,7 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
       setTags([]);
       setStartDate(todayLocalDateString());
       setDueDate(DEFAULTS.dueDate);
+      setIsOngoing(false);
     }
     setTagInput('');
     setShowTimePicker(false);
@@ -133,6 +137,7 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
         tags: finalTags,
         startDate,
         dueDate,
+        isOngoing,
       });
       onOpenChange(false);
     } finally {
@@ -164,6 +169,21 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
             )}
           </div>
 
+          <div className="flex items-center gap-3 bg-secondary/30 rounded-lg px-3 py-3 border border-border/40">
+            <input
+              type="checkbox"
+              id="goal-ongoing"
+              checked={isOngoing}
+              onChange={(e) => setIsOngoing(e.target.checked)}
+              className="w-4 h-4 rounded border-border/50 cursor-pointer"
+            />
+            <label htmlFor="goal-ongoing" className="text-xs text-muted-foreground cursor-pointer flex-1">
+              <span className="font-medium text-foreground">Ongoing goal</span>
+              <br />
+              Never finishes. You work towards a checkpoint, then set the next one.
+            </label>
+          </div>
+
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="text-xs text-muted-foreground mb-1.5 block">Start at</label>
@@ -176,7 +196,7 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
               />
             </div>
             <div>
-              <label className="text-xs text-muted-foreground mb-1.5 block">Target</label>
+              <label className="text-xs text-muted-foreground mb-1.5 block">{isOngoing ? 'Checkpoint' : 'Target'}</label>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -200,13 +220,13 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
           {showErrors && (errors.numbers || errors.unit) && (
             <p className="text-[11px] text-destructive -mt-2">
               {errors.numbers
-                ? 'Target must be a number greater than Start.'
+                ? `${isOngoing ? 'Checkpoint' : 'Target'} must be a number greater than Start.`
                 : 'Set a unit (e.g. pages, trades).'}
             </p>
           )}
 
           <div>
-            <label className="text-xs text-muted-foreground mb-1.5 block">Intervals (sessions to finish)</label>
+            <label className="text-xs text-muted-foreground mb-1.5 block">Intervals (sessions to {isOngoing ? 'reach the checkpoint' : 'finish'})</label>
             <Input
               type="number"
               inputMode="numeric"
@@ -258,7 +278,7 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
           </div>
 
           <div>
-            <label htmlFor="goal-due-date" className="text-xs text-muted-foreground mb-1.5 block">Due date</label>
+            <label htmlFor="goal-due-date" className="text-xs text-muted-foreground mb-1.5 block">{isOngoing ? 'Checkpoint date' : 'Due date'}</label>
             <input
               id="goal-due-date"
               type="date"
@@ -268,7 +288,7 @@ export function GoalForm({ open, onOpenChange, mode, initialGoal, existingTags, 
               className={`w-full bg-secondary/60 border border-border/50 rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary/50 [color-scheme:light] dark:[color-scheme:dark] ${err(errors.dueDate)}`}
             />
             {showErrors && errors.dueDate && (
-              <p className="text-[11px] text-destructive mt-1.5">{!dueDate ? 'Pick a due date.' : 'Due date must be on or after the start date.'}</p>
+              <p className="text-[11px] text-destructive mt-1.5">{!dueDate ? 'Pick a date.' : 'Must be on or after the start date.'}</p>
             )}
           </div>
 

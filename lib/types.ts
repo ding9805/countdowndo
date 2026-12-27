@@ -69,6 +69,10 @@ export interface Goal {
   startDate: string; // "YYYY-MM-DD"
   dueDate: string;   // "YYYY-MM-DD"
   completedAt: string | null;
+  // Never completes: target and dates are the current checkpoint's.
+  isOngoing: boolean;
+  // Where it began, once a later checkpoint has moved startValue.
+  firstStartValue: number | null;
   // Cursor bank task id; null when the goal is complete or the task was
   // deleted from the bank directly (orphaned — the UI offers "Regenerate").
   bankTaskId: string | null;

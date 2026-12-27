@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Goal } from '@/lib/types';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { GoalHistoryEntry, GoalHistoryStats, PACE_WINDOW_DAYS, goalHistoryStats } from '@/lib/goal-history';
-import { formatGoalValue, isGoalComplete, todayLocalDateString } from '@/lib/goal-utils';
+import { formatGoalValue, goalFloor, isGoalComplete, isTargetReached, todayLocalDateString } from '@/lib/goal-utils';
 import { formatDueDate } from '@/lib/task-bank-utils';
 import { formatDuration } from '@/lib/timer-utils';
 
@@ -28,9 +28,11 @@ function Stat({ value, label }: { value: string; label: string }) {
 function Forecast({ goal, stats, today }: { goal: Goal; stats: GoalHistoryStats; today: Date }) {
   const due = formatDueDate(goal.dueDate, today);
   const late = stats.daysLate ?? 0;
+  const title = goal.isOngoing ? 'Predicted checkpoint' : 'Predicted finish';
+  const dueLabel = goal.isOngoing ? 'checkpoint date' : 'due date';
   return (
-    <section aria-label="Predicted finish" className="glass-card rounded-xl p-4">
-      <h3 className="text-sm font-medium text-muted-foreground">Predicted finish</h3>
+    <section aria-label={title} className="glass-card rounded-xl p-4">
+      <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
       {stats.finishDate ? (
         <>
           <p className={`mt-1 text-2xl font-semibold ${late > 0 ? 'text-destructive' : 'text-green-600 dark:text-green-400'}`}>
@@ -38,13 +40,15 @@ function Forecast({ goal, stats, today }: { goal: Goal; stats: GoalHistoryStats;
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {late === 0
-              ? `Right on your due date (${due}).`
-              : `${plural(Math.abs(late), 'day')} ${late > 0 ? 'after' : 'before'} your due date (${due}).`}
+              ? `Right on your ${dueLabel} (${due}).`
+              : `${plural(Math.abs(late), 'day')} ${late > 0 ? 'after' : 'before'} your ${dueLabel} (${due}).`}
           </p>
         </>
       ) : (
         <p className="mt-1 text-sm text-foreground">
-          {stats.taskCount === 0
+          {isTargetReached(goal)
+            ? 'Checkpoint reached. Set the next one to get a new prediction.'
+            : stats.taskCount === 0
             ? 'Complete one of its tasks in a session to get a prediction.'
             : stats.perDay === 0
               ? 'No tasks completed in the last 4 weeks, so there is no pace to predict from.'
@@ -58,7 +62,7 @@ function Forecast({ goal, stats, today }: { goal: Goal; stats: GoalHistoryStats;
         </div>
         {stats.neededPerDay !== null && (
           <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">Needed to finish on time</dt>
+            <dt className="text-muted-foreground">Needed to {goal.isOngoing ? 'get there' : 'finish'} on time</dt>
             {/* With under a week left, a weekly rate would exceed what's left to do. */}
             <dd className="text-foreground tabular-nums">
               {stats.neededPerDay * 7 > goal.targetValue - goal.currentValue
@@ -103,7 +107,7 @@ export function GoalStatsDialog({ goal, today, onClose }: GoalStatsDialogProps) 
     () => (goal && entries ? goalHistoryStats(goal, entries, today) : null),
     [goal, entries, today]
   );
-  const progress = goal ? goal.currentValue - goal.startValue : 0;
+  const progress = goal ? goal.currentValue - goalFloor(goal) : 0;
 
   return (
     <Dialog open={!!goal} onOpenChange={(open) => { if (!open) onClose(); }}>

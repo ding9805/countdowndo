@@ -7,6 +7,7 @@ import {
   daysBetween,
   goalLeadDays,
   isGoalComplete,
+  isTargetReached,
   overallLeadDays,
   paceStatus,
   todayLocalDateString,
@@ -101,6 +102,14 @@ export function DateFastForwarder({ goals, today }: { goals: Goal[]; today: Date
           </div>
           <ul className="mt-3 space-y-1.5">
             {active.map((g) => {
+              // Between checkpoints there's no schedule to be ahead of or behind.
+              if (isTargetReached(g)) {
+                return (
+                  <GoalRow key={g.id} goal={g}>
+                    <span className="shrink-0 text-green-600 dark:text-green-400">Checkpoint reached</span>
+                  </GoalRow>
+                );
+              }
               const lead = goalLeadDays(g, date);
               return (
                 <GoalRow key={g.id} goal={g}>

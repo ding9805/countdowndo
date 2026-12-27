@@ -6,7 +6,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { goalUpdateSchema, formatZodError } from '@/lib/schemas';
 import { syncCursorTask, withSerializableRetry, SERIALIZABLE } from '@/lib/goal-service';
-import { clampGoalValue, isGoalComplete } from '@/lib/goal-utils';
+import { clampGoalValue, formatGoalValue, isGoalComplete } from '@/lib/goal-utils';
 import { getUserTagCorpus, normalizeTags } from '@/lib/tag-utils';
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
@@ -67,6 +67,14 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         if ((data.startDate !== undefined || data.dueDate !== undefined) && merged.startDate > merged.dueDate) {
           return { error: 'Due date must be on or after the start date', status: 400 } as const;
         }
+        // Giving an ongoing goal an end below its progress would clamp away
+        // work already done.
+        if (existing.isOngoing && !merged.isOngoing && merged.currentValue > merged.targetValue) {
+          return {
+            error: `Progress is already past ${formatGoalValue(merged.targetValue)}. Set a higher target to give this goal an end.`,
+            status: 400,
+          } as const;
+        }
         // Clamp progress into the (possibly new) range, then recompute
         // completion. Progress is deliberately NOT snapped onto the new
         // interval grid — that would rewrite what the user actually did. The
@@ -89,6 +97,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
             color: merged.color,
             startDate: merged.startDate,
             dueDate: merged.dueDate,
+            isOngoing: merged.isOngoing,
             completedAt: complete ? (existing.completedAt ?? new Date()) : null,
             ...(normalizedTags !== undefined ? { tags: normalizedTags } : {}),
           },
